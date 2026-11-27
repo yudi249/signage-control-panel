@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: signage-control-panel
+    runtime: node
+    plan: free
+    buildCommand: pnpm install --frozen-lockfile --filter @signage/api... --filter @signage/web... && pnpm --filter @signage/web build
+    startCommand: pnpm --filter @signage/api start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24.12.0"
+      - key: HOST
+        value: 0.0.0.0
+      - key: WEB_DIST_DIR
+        value: ../web/dist
+      - key: SUPABASE_STORAGE_BUCKET
+        value: contents
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD_HASH
+        sync: false
+      - key: JWT_SECRET
+        sync: false

@@ -5,11 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "node --env-file-if-exists=../../.env --watch --experimental-strip-types src/main.ts",
+    "start": "node --experimental-strip-types src/main.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
   "dependencies": {
     "@fastify/jwt": "^10.2.7",
+    "@fastify/static": "^11.0.0",
     "@fastify/websocket": "^11.3.7",
     "@signage/shared": "workspace:*",
     "@supabase/supabase-js": "^2.45.0",

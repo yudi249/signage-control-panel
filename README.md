@@ -96,6 +96,7 @@ Bucket dibuat terpisah dari migrasi SQL. Nama bucket harus sama dengan `SUPABASE
 | --- | --- |
 | `HOST` | Alamat bind API; default `127.0.0.1` |
 | `PORT` | Port API; default `3000` |
+| `WEB_DIST_DIR` | Opsional; path direktori build `apps/web/dist` (relatif dari `apps/api`) agar API sekaligus menyajikan SPA pada produksi single-service. Kosongkan saat development lokal |
 | `SUPABASE_URL` | Project URL Supabase |
 | `SUPABASE_SERVICE_ROLE_KEY` | Service role key untuk API, bukan anon/publishable key |
 | `SUPABASE_STORAGE_BUCKET` | Nama bucket media; default `contents` |
@@ -291,12 +292,45 @@ Checklist ini adalah panduan verifikasi penerima, bukan pernyataan bahwa semua l
 ### Web dan API
 
 ```powershell
-pnpm --filter @signage/web build
+pnpm build:web
 ```
 
-Hasil frontend berada di `apps/web/dist/`. Untuk deployment, sajikan folder tersebut melalui server statis/reverse proxy dengan fallback SPA ke `index.html`, termasuk route `/device/:id`. Teruskan `/api` dan `/ws` ke API; koneksi `/ws` harus mendukung WebSocket upgrade. Proxy development Vite tidak ikut masuk ke hasil build.
+Hasil frontend berada di `apps/web/dist/`. Pada mode produksi single-service, Fastify (`apps/api`) dapat menyajikan hasil build tersebut beserta fallback SPA ke `index.html` (termasuk route `/device/:id`) ketika environment `WEB_DIST_DIR` disetel dan berisi `index.html`. Jalur `/api`, `/ws`, `/health`, `/assets/*`, serta path berekstensi file tetap diproses sebagai route backend/aset dan tidak diarahkan ke fallback SPA. Proxy development Vite tidak ikut masuk ke hasil build.
 
-Repo belum menyediakan pipeline deployment atau skrip `start` produksi API. Entry point API adalah `apps/api/src/main.ts`; skrip `pnpm dev:api` memakai watch mode untuk pengembangan. Konfigurasikan runtime Node, environment server, dan process manager sesuai lingkungan penerima. Jangan memasukkan service role key atau `DATABASE_URL` ke environment frontend berawalan `VITE_`.
+Untuk menjalankan mode single-service secara lokal setelah build:
+
+```powershell
+$env:WEB_DIST_DIR="../web/dist"
+pnpm start
+```
+
+Atau jalankan `pnpm start:api`. Jangan memasukkan service role key atau `DATABASE_URL` ke environment frontend berawalan `VITE_`.
+
+### Deploy ke Render (Free Tier, 1 Web Service)
+
+Repository menyertakan [render.yaml](render.yaml) untuk deployment 1 Web Service (`signage-control-panel`) dengan backend Fastify sekaligus menyajikan hasil build `apps/web/dist`. Anda dapat membuat service lewat **New → Blueprint** di Render atau mengisi konfigurasi Web Service secara manual:
+
+- **Runtime:** Node (`NODE_VERSION=24.12.0`), **Plan:** Free
+- **Build Command:**
+  ```bash
+  pnpm install --frozen-lockfile --filter @signage/api... --filter @signage/web... && pnpm --filter @signage/web build
+  ```
+  Filter `--filter @signage/api... --filter @signage/web...` sengaja melewati `apps/desktop` agar Render tidak mengunduh binary Electron dan Playwright.
+- **Start Command:**
+  ```bash
+  pnpm --filter @signage/api start
+  ```
+- **Health Check Path:** `/health`
+- **Environment Variables di Render:**
+  - Non-rahasia (sudah tercantum di `render.yaml`): `HOST=0.0.0.0`, `NODE_VERSION=24.12.0`, `WEB_DIST_DIR=../web/dist`, `SUPABASE_STORAGE_BUCKET=contents`.
+  - Rahasia (`sync: false`, isi manual di Dashboard Render): `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH`, `JWT_SECRET`.
+  - Render menyuntikkan `PORT` secara otomatis. Jangan menyetel `NODE_ENV=production` pada environment build Render karena dapat membuat `pnpm install` melewati `devDependencies` (`vite`, `typescript`, `@tailwindcss/vite`) yang dibutuhkan saat build frontend.
+
+**Prasyarat & perilaku Free Tier:**
+
+1. Terapkan migrasi SQL (`pnpm db:migrate` dari lokal) dan pastikan bucket public `contents` sudah tersedia di Supabase Storage sebelum atau sesudah deploy.
+2. Render Free Web Service akan mengalami *spin-down* setelah sekitar 15 menit tanpa traffic dan memerlukan *cold start* ±30–60 detik saat diakses kembali. Saat server bangun, `resetAllOffline` mereset status tersimpan ke Offline dan Device Client yang terbuka akan tersambung ulang otomatis lalu menerima `sync` terbaru.
+3. Aplikasi desktop Electron (`apps/desktop`) dapat langsung diarahkan ke origin HTTPS tunggal Render tersebut (mis. `https://<nama-service>.onrender.com`).
 
 ### Desktop Windows x64
 

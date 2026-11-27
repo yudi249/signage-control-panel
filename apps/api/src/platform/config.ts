@@ -9,6 +9,7 @@ const envSchema = z.object({
   ADMIN_USERNAME: z.string().min(1).optional(),
   ADMIN_PASSWORD_HASH: z.string().min(1).optional(),
   JWT_SECRET: z.string().min(1).optional(),
+  WEB_DIST_DIR: z.string().min(1).optional(),
 });
 
 export type Config = z.infer<typeof envSchema>;

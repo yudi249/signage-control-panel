@@ -1,4 +1,7 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import Fastify, { type FastifyInstance } from "fastify";
+import fastifyStatic from "@fastify/static";
 import websocket from "@fastify/websocket";
 import fastifyJwt from "@fastify/jwt";
 import { authModule, verifyAdminRequest } from "./modules/auth/index.ts";
@@ -25,7 +28,7 @@ export interface BuildAppOptions {
 }
 
 export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> {
-  const app = Fastify({ logger: true });
+  const app = Fastify({ logger: true, trustProxy: true });
   await app.register(websocket);
   if (opts.config.JWT_SECRET) {
     await app.register(fastifyJwt, { secret: opts.config.JWT_SECRET });
@@ -147,6 +150,36 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
     service: presenceService ?? undefined,
   });
 
-  void opts.config;
+  if (opts.config.WEB_DIST_DIR) {
+    const webDistDir = path.resolve(opts.config.WEB_DIST_DIR);
+    if (!existsSync(path.join(webDistDir, "index.html"))) {
+      app.log.warn({ webDistDir }, "WEB_DIST_DIR tidak memiliki index.html; static serving dinonaktifkan");
+    } else {
+      await app.register(fastifyStatic, {
+        root: webDistDir,
+        prefix: "/",
+        wildcard: false,
+      });
+
+      app.setNotFoundHandler((request, reply) => {
+        const pathname = (request.raw.url ?? "/").split("?")[0] ?? "/";
+        const isGetOrHead = request.method === "GET" || request.method === "HEAD";
+        const isReservedPath =
+          pathname === "/api" ||
+          pathname.startsWith("/api/") ||
+          pathname === "/ws" ||
+          pathname.startsWith("/ws/") ||
+          pathname === "/health" ||
+          pathname.startsWith("/assets/") ||
+          path.posix.extname(pathname) !== "";
+
+        if (!isGetOrHead || isReservedPath) {
+          return reply.status(404).send({ message: "Route tidak ditemukan" });
+        }
+        return reply.sendFile("index.html");
+      });
+    }
+  }
+
   return app;
 }

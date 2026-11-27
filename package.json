@@ -8,6 +8,9 @@
   },
   "scripts": {
     "dev:api": "pnpm --filter @signage/api dev",
+    "start": "pnpm --filter @signage/api start",
+    "start:api": "pnpm --filter @signage/api start",
+    "build:web": "pnpm --filter @signage/web build",
     "dev:desktop": "pnpm --filter @signage/desktop dev",
     "build:desktop": "pnpm --filter @signage/desktop build",
     "dist:desktop": "pnpm --filter @signage/desktop dist",

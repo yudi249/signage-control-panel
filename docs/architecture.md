@@ -150,6 +150,8 @@ Aturan di atas dicek otomatis dengan dependency-cruiser dan dijalankan di CI dan
 
 Library TanStack lain (Store, DB, Virtual, dan seterusnya) tidak dipakai kecuali ada kebutuhan nyata.
 
+Pada deployment produksi single-service (seperti Render melalui `render.yaml`), `apps/api` mengaktifkan `trustProxy` dan dapat secara opsional menyajikan hasil build statis `apps/web/dist` beserta fallback SPA melalui `@fastify/static` ketika `WEB_DIST_DIR` disetel dan memiliki `index.html` (sambil menjaga `/api`, `/ws`, `/health`, `/assets/*`, dan path berekstensi file tidak jatuh ke fallback). Pada development lokal, `WEB_DIST_DIR` tidak disetel dan `apps/web` berjalan melalui proxy Vite.
+
 ## Model data
 
 ```mermaid
